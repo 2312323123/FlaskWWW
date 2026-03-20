@@ -1,8 +1,97 @@
 {% extends 'base.html' %}
 
 {% block content %}
-    <h1>{% block title %} Index {% endblock %}</h1>
-    <h1>Hello World!</h1>
-    <h2>Welcome to FlaskApp!</h2>
-    <h3>{{ utc_dt }}</h3>
+<div class="hero-section fade-in">
+    <h1 class="hero-title">Room Reservation System</h1>
+    <p class="hero-subtitle">Book meeting rooms and workspaces with ease</p>
+    
+    <div class="hero-buttons">
+        <a href="{{ url_for('mapa') }}" class="btn btn-primary btn-lg">
+            <i class="bi bi-map"></i> Browse Available Rooms
+        </a>
+        <a href="{{ url_for('reservations') }}" class="btn btn-outline-primary btn-lg">
+            <i class="bi bi-calendar-check"></i> My Reservations
+        </a>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<div class="features-grid">
+    <div class="feature-card fade-in">
+        <div class="feature-icon">🗺️</div>
+        <h3 class="feature-title">Interactive Maps</h3>
+        <p class="feature-description">
+            Visualize building locations and navigate through interactive floor plans to find the perfect room.
+        </p>
+    </div>
+    
+    <div class="feature-card fade-in">
+        <div class="feature-icon">📅</div>
+        <h3 class="feature-title">Easy Booking</h3>
+        <p class="feature-description">
+            Select your preferred date and time, choose a room, and confirm your reservation in just a few clicks.
+        </p>
+    </div>
+    
+    <div class="feature-card fade-in">
+        <div class="feature-icon">🔔</div>
+        <h3 class="feature-title">Real-time Availability</h3>
+        <p class="feature-description">
+            See which rooms are available right now and plan your bookings with up-to-date information.
+        </p>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">2</div>
+        <div class="stat-label">Buildings</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">15+</div>
+        <div class="stat-label">Rooms Available</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">24/7</div>
+        <div class="stat-label">Access</div>
+    </div>
+</div>
+
+<div class="divider"></div>
+
+<div class="text-center" style="margin: 3rem 0;">
+    <h2 class="section-title">How It Works</h2>
+    <div class="row mt-4">
+        <div class="col-md-4 mb-4">
+            <div class="feature-card">
+                <div class="feature-icon">1️⃣</div>
+                <h4 class="feature-title">Choose Location</h4>
+                <p class="feature-description">Browse buildings on the map and select your preferred location.</p>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="feature-card">
+                <div class="feature-icon">2️⃣</div>
+                <h4 class="feature-title">Pick a Room</h4>
+                <p class="feature-description">View floor plans and select an available room that fits your needs.</p>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="feature-card">
+                <div class="feature-icon">3️⃣</div>
+                <h4 class="feature-title">Confirm Booking</h4>
+                <p class="feature-description">Set your time slot and confirm your reservation instantly.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info text-center">
+    <strong>👋 Welcome!</strong> This is a demo room reservation system. 
+    <a href="{{ url_for('register') }}" class="alert-link">Create an account</a> or 
+    <a href="{{ url_for('login') }}" class="alert-link">login</a> to start booking rooms.
+</div>
 {% endblock %}

@@ -5,34 +5,58 @@
 {% endblock %} 
 
 {% block content %}
-    <h1>budynek o id {{ id }}, piętro {{ selected_floor_number }}</h1>
-    <h3>piętro:</h3>
-
-    <form id="floor_form" action="{{ url_for('rooms_empty') }}" method="get">
-      <select onchange="changeAction(this.value)" class="form-select" style="font-size: 1.5rem;" aria-label="Default select example">
-        {% for floor in mock_building.floors %}
-        <option 
-          {% if floor.number|string() == selected_floor_number|string() %}
-            selected
-          {% endif %}
-          value="{{ floor.number }}">{{ floor.number }}</option>
-        {% endfor %}
-      </select>
-    </form>
-    <script defer>
-      const starting_action = document.getElementById('floor_form').action
-      const building_id = {{ id }}
-      const floor_form = document.getElementById('floor_form')
-      function changeAction(floor) {
-        floor_form.action = `${starting_action}/${building_id}/${floor}`
-        floor_form.submit()
-      }
-    </script>
+    <h1>Budynek {{ building.name }} - Piętro {{ selected_floor_number }}</h1>
     
-    {% include 'choosing_date.html' %}
-
-    <h2>sale:</h2>
-    <div style="position: relative; overflow-x: auto;">
+    <div class="row">
+      <!-- Left Column: Reservation Controls -->
+      <div class="col-md-6">
+        <div class="card mb-3">
+          <div class="card-header">
+            <h3>Wybór piętra</h3>
+          </div>
+          <div class="card-body">
+            <form id="floor_form" action="{{ url_for('rooms_empty') }}" method="get">
+              <select onchange="changeAction(this.value)" class="form-select" style="font-size: 1.5rem;" aria-label="Wybierz piętro">
+                {% for floor in mock_building.floors %}
+                <option
+                  {% if floor.number|string() == selected_floor_number|string() %}
+                    selected
+                  {% endif %}
+                  value="{{ floor.number }}">Piętro {{ floor.number }}</option>
+                {% endfor %}
+              </select>
+            </form>
+            <script defer>
+              const starting_action = document.getElementById('floor_form').action
+              const building_id = {{ id }}
+              const floor_form = document.getElementById('floor_form')
+              function changeAction(floor) {
+                floor_form.action = `${starting_action}/${building_id}/${floor}`
+                floor_form.submit()
+              }
+            </script>
+          </div>
+        </div>
+        
+        {% include 'choosing_date.html' %}
+        
+        {% if chosen_room_id %}
+          <h4 class="mt-3">Wybrany pokój: {{ chosen_room.name }}</h4>
+        {% endif %}
+        
+        {% include 'make_reservation.html' %}
+        
+        {% include 'room_reservations.html' %}
+      </div>
+      
+      <!-- Right Column: Floor Map -->
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header">
+            <h3>Mapa piętra</h3>
+          </div>
+          <div class="card-body p-0">
+            <div style="position: relative; overflow-x: auto;">
       <img src={{ url_for('static', filename=filename) }}>
 
       <svg style="position: absolute; top: 0; left: 0;" height={{ mock_building.floors[selected_floor_number|int-1].image_size_y }} width={{ mock_building.floors[selected_floor_number|int-1].image_size_x }} id="target" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
@@ -138,11 +162,14 @@
       }
     </script>
     
-  <h1>wybrane id pokoju: {{ chosen_room_id }}</h1>
-</div>
-
-  {% include 'make_reservation.html' %}
-
-  {% include 'room_reservations.html' %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <form style="visibility: hidden;" id="room_id_form" action="{{ request.path }}" method="post">
+      <input id="room_id" name="room_id" type="text" />
+    </form>
 
 {% endblock %}

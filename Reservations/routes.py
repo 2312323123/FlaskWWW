@@ -1,239 +1,441 @@
-from flask import render_template, url_for, request
-from Reservations import app
+from flask import render_template, url_for, request, redirect, flash, session
+from Reservations import app, db
+from Reservations.models import User, Building, Room, Reservation
+from Reservations.forms import RegistrationForm
 from datetime import datetime
 from dateutil.relativedelta import relativedelta
 from PIL import Image
-
-from Reservations.forms import RegistrationForm
+import json
 
 
 @app.route('/')
 def hello():
+    """Homepage with welcome message"""
     return render_template('index.html', utc_dt=datetime.utcnow())
 
 
 @app.route('/list/')
 def building_list():
-    return render_template('list.html')
+    """List all buildings"""
+    buildings = Building.query.all()
+    return render_template('list.html', buildings=buildings)
 
 
-@app.route('/login/')
+@app.route('/login/', methods=['GET', 'POST'])
 def login():
+    """User login page"""
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(username=username).first()
+        
+        if user and user.check_password(password):
+            session['user_id'] = user.id
+            session['username'] = user.username
+            flash('Login successful!', 'success')
+            return redirect(url_for('hello'))
+        else:
+            flash('Invalid username or password', 'danger')
+    
     return render_template('login.html')
+
+
+@app.route('/logout/')
+def logout():
+    """User logout"""
+    session.pop('user_id', None)
+    session.pop('username', None)
+    flash('You have been logged out', 'info')
+    return redirect(url_for('hello'))
 
 
 @app.route('/reservations/')
 def reservations():
-    return render_template('reservations.html')
+    """View user's reservations"""
+    user_id = session.get('user_id')
+    
+    if not user_id:
+        flash('Please login to view your reservations', 'warning')
+        return redirect(url_for('login'))
+    
+    user_reservations = Reservation.query.filter_by(user_id=user_id).order_by(Reservation.start_time.desc()).all()
+    
+    return render_template('reservations.html', reservations=user_reservations)
 
-@app.route(('/register'))
+
+@app.route('/register', methods=['GET', 'POST'])
 def register():
+    """User registration page"""
     form = RegistrationForm()
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        # Check if user already exists
+        existing_user = User.query.filter_by(username=username).first()
+        if existing_user:
+            flash('Username already exists', 'danger')
+            return render_template('register.html', form=form)
+        
+        existing_email = User.query.filter_by(email=email).first()
+        if existing_email:
+            flash('Email already registered', 'danger')
+            return render_template('register.html', form=form)
+        
+        # Create new user
+        new_user = User(username=username, email=email)
+        new_user.set_password(password)
+        
+        db.session.add(new_user)
+        db.session.commit()
+        
+        flash('Registration successful! Please login.', 'success')
+        return redirect(url_for('login'))
+    
     return render_template('register.html', form=form)
+
 
 @app.route('/rooms/')
 def rooms_empty():
-    return 'not found'
+    """Redirect to building list if no room specified"""
+    return redirect(url_for('mapa'))
 
 
-@app.route('/rooms/<id>/<selected_floor_number>', methods=["GET", "POST"])
-def rooms(id, selected_floor_number):
-    class Room:
-        def __init__(self, name, id, XYs, isFree=False):
-            self.name = name
-            self.id = id
-            self.XYs = XYs
-            self.isFree = isFree  # jak jest zaznaczona godzina to to potrzebne, jak nie to nie zamierzam patrzyc
-
+@app.route('/rooms/<int:building_id>/<floor_number>', methods=["GET", "POST"])
+def rooms(building_id, floor_number):
+    """Display rooms for a specific building and floor"""
+    
+    # Get building from database
+    building = Building.query.get_or_404(building_id)
+    
+    # Get rooms for this building and floor
+    rooms_list = Room.query.filter_by(
+        building_id=building_id,
+        floor_number=floor_number
+    ).all()
+    
+    # Handle date/time selection and room selection
+    chosen_room_id = None
+    chosen_room = None
+    selected_date = None
+    selected_start_time = None
+    selected_end_time = None
+    isTimeSet = False
+    
     if request.method == 'POST':
-        print(str(request.form))
-
-    class WybranaGodzina:
-        def __init__(self, start_date, end_date):
-            self.start_date = start_date
-            self.end_date = end_date
-
-    wybrana_godzina = None
-    wybrana_godzina = WybranaGodzina(1, 2)
-
-    chosen_room_id = 100
-    chosen_room = 1
-    if request.method == 'POST':
+        # Check if it's a date/time selection
+        date_str = request.form.get('date')
+        hour_start = request.form.get('hour_start')
+        hour_end = request.form.get('hour_end')
+        
+        if date_str and hour_start and hour_end:
+            try:
+                selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+                # Parse time in format like "2:30 PM"
+                selected_start_time = datetime.strptime(hour_start, '%I:%M %p').time()
+                selected_end_time = datetime.strptime(hour_end, '%I:%M %p').time()
+                isTimeSet = True
+            except Exception as e:
+                app.logger.error(f"Error parsing date/time: {e}")
+                flash('Invalid date or time format', 'danger')
+        
+        # Check if it's a room selection
         try:
-            chosen_room_id = request.form['room_id']
-            chosen_room = Room('rum', 5, 'hehe wspolrzedne', True)  # todo chosen room
-            print("chosen room id 1: " + str(chosen_room_id))
-        except:
+            chosen_room_id = request.form.get('room_id')
+            if chosen_room_id:
+                chosen_room = Room.query.get(int(chosen_room_id))
+        except Exception as e:
+            app.logger.error(f"Error selecting room: {e}")
             chosen_room_id = None
             chosen_room = None
-            print("chosen room id 2: " + str(chosen_room_id))
-    else:
-        chosen_room_id = None
-        chosen_room = None
-        print("chosen room id 3: " + str(chosen_room_id))
-    print("chosen room id 4: " + str(chosen_room_id))
-
+    
+    # Try to load floor plan image
     try:
-        filename = f"{id}_{selected_floor_number}.png"
-        im = Image.open(f"Reservations/static{filename}")
-    except:
-        filename = f"{id}_{selected_floor_number}.jpg"
+        filename = f"{building_id}_{floor_number}.png"
         im = Image.open(f"Reservations/static/{filename}")
-    width, height = im.size
-    print("width: " + str(width))
-    print("height: " + str(height))
-    print("filename: " + str(filename))
-    print("id: " + str(id))
-
-    class XY:
-        def __init__(self, x, y):
-            self.x = x
-            self.y = y
-
-        # musialem zdefiniowac wyzej =P
-
-    # class Room:
-    #     def __init__(self, name, id, XYs, isFree = False):
-    #         self.name = name
-    #         self.id = id
-    #         self.XYs = XYs
-    #         self.isFree = isFree # jak jest zaznaczona godzina to to potrzebne, jak nie to nie zamierzam patrzyc
-
-    class Floor:
-        def __init__(self, building_id, number=0, rooms=None, image_size_x=width,
-                     image_size_y=height):  # , image_size_x=781, image_size_y=879):
-            self.building_id = building_id
-            self.number = number
-            self.rooms = rooms
-            self.image_size_x = image_size_x
-            self.image_size_y = image_size_y
-
-    class Mock_Building:
-        def __init__(self, name, id, floors):
-            self.name = name
-            self.id = id
-            self.floors = floors
-
-    mock_XYs = [XY(157, 112), XY(164, 112), XY(166, 128), XY(216, 122), XY(214, 101), XY(192, 101), XY(193, 92),
-                XY(182, 92), XY(182, 100), XY(164, 103), XY(156, 104)]
-    mock_room = Room('room1', 1, mock_XYs)
-    mock_XYs_1_2 = [XY(169, 135), XY(158, 138), XY(159, 147), XY(169, 148), XY(169, 166), XY(158, 168), XY(160, 176),
-                    XY(169, 177), XY(171, 181), XY(220, 177), XY(220, 168), XY(224, 165), XY(224, 147), XY(218, 142),
-                    XY(217, 129)]
-    mock_room_1_2 = Room('room1_2', 2, mock_XYs_1_2, True)
-    mock_floor_1_1 = Floor(1, 1, [mock_room, mock_room_1_2])
-
-    mock_XYs_2 = [XY(169, 135), XY(158, 138), XY(159, 147), XY(169, 148), XY(169, 166), XY(158, 168), XY(160, 176),
-                  XY(169, 177), XY(171, 181), XY(220, 177), XY(220, 168), XY(224, 165), XY(224, 147), XY(218, 142),
-                  XY(217, 129)]
-    mock_room_2 = Room('room2', 2, mock_XYs_2)
-    mock_floor_1_2 = Floor(1, 2, [mock_room_2])
-
-    mock_XYs_3 = [XY(226, 317.0500030517578), XY(226, 341.0500030517578), XY(235, 343.0500030517578),
-                  XY(235, 370.6666717529297), XY(223, 373.6666717529297), XY(270, 483.6666717529297),
-                  XY(334, 621.6666870117188), XY(341, 616.6666870117188), XY(346, 625.6666870117188),
-                  XY(538, 585.6666870117188), XY(522, 223), XY(420, 213), XY(420, 220), XY(398, 218.5), XY(397, 211.5),
-                  XY(248, 201), XY(249, 297.6666717529297)]
-    mock_room_3 = Room('room3', 3, mock_XYs_3)
-    mock_floor_2_1 = Floor(1, 'parter kurde', [mock_room_3])
-
-    if int(id) == 1:
-        my_mock_building = Mock_Building('building1', id, [mock_floor_1_1, mock_floor_1_2])
-    else:
-        my_mock_building = Mock_Building('building2', id, [mock_floor_2_1])
-
+    except:
+        try:
+            filename = f"{building_id}_{floor_number}.jpg"
+            im = Image.open(f"Reservations/static/{filename}")
+        except:
+            flash(f'Floor plan image not found for building {building_id}, floor {floor_number}', 'warning')
+            filename = None
+            im = None
+    
+    width, height = im.size if im else (800, 600)
+    
+    # Date range for booking
     date = datetime.today()
     date_after_month = datetime.today() + relativedelta(months=1)
-
+    
+    # Convert rooms to format expected by template
+    rooms_data = []
+    for room in rooms_list:
+        room_data = {
+            'id': room.id,
+            'name': room.name,
+            'capacity': room.capacity,
+            'description': room.description,
+            'coordinates': json.loads(room.coordinates) if room.coordinates else []
+        }
+        rooms_data.append(room_data)
+    
+    # Get all unique floor numbers for this building
+    floors_query = db.session.query(Room.floor_number).filter_by(
+        building_id=building_id
+    ).distinct().order_by(Room.floor_number).all()
+    
+    # Create mock_building structure with floors for template
+    class MockRoom:
+        def __init__(self, room, is_free=True):
+            self.id = room.id
+            self.name = room.name
+            self.capacity = room.capacity
+            self.description = room.description
+            self.XYs = [{'x': coord['x'], 'y': coord['y']} for coord in (json.loads(room.coordinates) if room.coordinates else [])]
+            self.isFree = is_free
+    
+    class MockFloor:
+        def __init__(self, number, building_id, image_width, image_height, selected_date=None, start_time=None, end_time=None):
+            self.number = number
+            self.image_size_x = image_width
+            self.image_size_y = image_height
+            # Get rooms for this floor
+            floor_rooms = Room.query.filter_by(
+                building_id=building_id,
+                floor_number=number
+            ).all()
+            
+            # Check availability if date/time is set
+            room_list = []
+            for room in floor_rooms:
+                is_free = True
+                if selected_date and start_time and end_time:
+                    # Combine date and time
+                    start_datetime = datetime.combine(selected_date, start_time)
+                    end_datetime = datetime.combine(selected_date, end_time)
+                    
+                    # Check for conflicts
+                    conflicts = Reservation.query.filter(
+                        Reservation.room_id == room.id,
+                        Reservation.start_time < end_datetime,
+                        Reservation.end_time > start_datetime
+                    ).first()
+                    
+                    is_free = conflicts is None
+                
+                room_list.append(MockRoom(room, is_free))
+            
+            self.rooms = room_list
+    
+    class MockBuilding:
+        def __init__(self, building, floors, image_width, image_height, selected_date=None, start_time=None, end_time=None):
+            self.id = building.id
+            self.name = building.name
+            self.floors = [MockFloor(f[0], building.id, image_width, image_height, selected_date, start_time, end_time) for f in floors]
+    
+    mock_building = MockBuilding(building, floors_query, width, height, selected_date, selected_start_time, selected_end_time)
+    
+    # Get reservations for chosen room if selected
+    room_reservations = []
+    if chosen_room_id:
+        room_reservations = Reservation.query.filter_by(
+            room_id=chosen_room_id
+        ).order_by(Reservation.start_time).all()
+    
     return render_template('rooms.html',
-                           mock_building=my_mock_building,
-                           id=id,
-                           selected_floor_number=selected_floor_number,
+                           building=building,
+                           mock_building=mock_building,
+                           rooms=rooms_data,
+                           id=building_id,
+                           selected_floor_number=floor_number,
                            date=date.strftime("%Y-%m-%d"),
                            date_after_month=date_after_month.strftime("%Y-%m-%d"),
                            filename=filename,
-                           isTimeSet=(wybrana_godzina is not None),
+                           image_width=width,
+                           image_height=height,
                            chosen_room_id=chosen_room_id,
-                           chosen_room=chosen_room
-                           )
+                           chosen_room=chosen_room,
+                           isTimeSet=isTimeSet,
+                           selected_date=selected_date.strftime("%Y-%m-%d") if selected_date else None,
+                           selected_start_time=selected_start_time.strftime("%I:%M %p") if selected_start_time else None,
+                           selected_end_time=selected_end_time.strftime("%I:%M %p") if selected_end_time else None,
+                           room_reservations=room_reservations)
 
 
 @app.route('/mapa/', methods=["GET", "POST"])
 def mapa():
-    if request.method == 'POST':
-        print(str(request.form))
-
-    class WybranaGodzina:
-        def __init__(self, start_date, end_date):
-            self.start_date = start_date
-            self.end_date = end_date
-
-    wybrana_godzina = None
-
-    class Node:
-        def __init__(self, name, id, lat, lon):
-            self.name = name
-            self.id = id
-            self.lat = lat
-            self.lon = lon
-
-    # if request.method == "POST":
-    if wybrana_godzina is None:  # wszystkie budynki
-        mock_nodes = [
-            Node("budynek 1", 1, 50.05439045165468, 19.93637152232552),
-            Node("Katedra Wawelska / budynek 2", 2, 50.054686658718666, 19.935633914868227)
-        ]
-    else:  # te budynki co maja cos w danych godzinach
-        mock_nodes = [
-            Node("budynek 1", 1, 50.05439045165468, 19.93637152232552)
-        ]
-
-    # Initialize variables
-    id_counter = 0
+    """Display map with building locations"""
+    
+    # Get all buildings from database
+    buildings = Building.query.all()
+    
+    # Generate markers for Leaflet map
     markers = ''
-    for node in mock_nodes:
-        # Create unique ID for each marker
-        idd = 'budynek' + str(id_counter)
-        id_counter += 1
-
-        # Check if shops have name and website in OSM
-        try:
-            name = node.name
-        except:
-            name = 'null'
-
-        try:
-            id = node.id
-        except:
-            id = 'null'
-
-        # # Create the marker and its pop-up for each shop
-        # markers += "var {idd} = L.marker([{latitude}, {longitude}]);\
-        #             {idd}.addTo(map).bindPopup('{brand}<br>{website}');".format(idd=idd, latitude=node.lat,\
-        #                                                                             longitude=node.lon,
-        #                                                                             brand=name,\
-        #                                                                             website=url_for('building_list'))#id)
-
-        # Create the marker and its pop-up for each shop
-        markers += "var {idd} = L.marker([{latitude}, {longitude}]);\
-                    {idd}.addTo(map).bindPopup('{brand}<br><a href=\"{website}\">rezerwuj</a>');".format(idd=idd,
-                                                                                                         latitude=node.lat,
-                                                                                                         longitude=node.lon,
-                                                                                                         brand=name,
-                                                                                                         website=url_for(
-                                                                                                             'rooms',
-                                                                                                             id=id,
-                                                                                                             selected_floor_number=1)
-                                                                                                         )
-
-    # The code here determines what happens after sumbitting the form
-
+    for idx, building in enumerate(buildings):
+        if building.latitude and building.longitude:
+            marker_id = f'building{idx}'
+            
+            # Create marker with popup
+            markers += f"""
+                var {marker_id} = L.marker([{building.latitude}, {building.longitude}]);
+                {marker_id}.addTo(map).bindPopup('{building.name}<br><a href="{url_for("rooms", building_id=building.id, floor_number=1)}">View Rooms</a>');
+            """
+    
+    # Date range for booking
     date = datetime.today()
     date_after_month = datetime.today() + relativedelta(months=1)
+    
+    return render_template('mapa.html',
+                           markers=markers,
+                           buildings=buildings,
+                           lat=request.form.get('lat'),
+                           lon=request.form.get('lon'),
+                           date=date.strftime("%Y-%m-%d"),
+                           date_after_month=date_after_month.strftime("%Y-%m-%d"))
 
-    return render_template('/mapa.html', markers=markers, lat=request.form.get('lat'), lon=request.form.get('lon'),
-                           date=date.strftime("%Y-%m-%d"), date_after_month=date_after_month.strftime("%Y-%m-%d"))
-    # else:
-    #     # Render the input form
-    #     return render_template('/tak/input.html')
 
+@app.route('/make_reservation/<int:room_id>', methods=['GET', 'POST'])
+def make_reservation(room_id):
+    """Create a new reservation"""
+    
+    # Check if user is logged in
+    user_id = session.get('user_id')
+    if not user_id:
+        flash('Please login to make a reservation', 'warning')
+        return redirect(url_for('login'))
+    
+    room = Room.query.get_or_404(room_id)
+    
+    if request.method == 'POST':
+        start_time_str = request.form.get('start_time')
+        end_time_str = request.form.get('end_time')
+        purpose = request.form.get('purpose', '')
+        
+        if not start_time_str or not end_time_str:
+            flash('Please provide both start and end times', 'danger')
+            return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
+        
+        try:
+            # Parse datetime strings in format "YYYY-MM-DDTHH:MM AM/PM"
+            # Split by 'T' to separate date and time
+            start_parts = start_time_str.split('T')
+            end_parts = end_time_str.split('T')
+            
+            if len(start_parts) == 2 and len(end_parts) == 2:
+                date_str = start_parts[0]
+                start_time_only = start_parts[1]
+                end_time_only = end_parts[1]
+                
+                # Parse date
+                date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
+                
+                # Parse times (format: "HH:MM AM/PM")
+                start_time_parsed = datetime.strptime(start_time_only, '%I:%M %p').time()
+                end_time_parsed = datetime.strptime(end_time_only, '%I:%M %p').time()
+                
+                # Combine date and time
+                start_time = datetime.combine(date_obj, start_time_parsed)
+                end_time = datetime.combine(date_obj, end_time_parsed)
+            else:
+                # Fallback to ISO format
+                start_time = datetime.fromisoformat(start_time_str)
+                end_time = datetime.fromisoformat(end_time_str)
+            
+            # Validate times
+            if start_time >= end_time:
+                flash('Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia', 'danger')
+                return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
+            
+            if start_time < datetime.now():
+                flash('Nie można rezerwować w przeszłości', 'danger')
+                return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
+            
+            # Check for conflicts
+            conflicts = Reservation.query.filter(
+                Reservation.room_id == room_id,
+                Reservation.start_time < end_time,
+                Reservation.end_time > start_time
+            ).first()
+            
+            if conflicts:
+                flash('Ten przedział czasowy jest już zarezerwowany', 'danger')
+                return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
+            
+            # Create reservation
+            reservation = Reservation(
+                user_id=user_id,
+                room_id=room_id,
+                start_time=start_time,
+                end_time=end_time,
+                purpose=purpose
+            )
+            
+            db.session.add(reservation)
+            db.session.commit()
+            
+            flash('Rezerwacja została utworzona pomyślnie!', 'success')
+            return redirect(url_for('reservations'))
+            
+        except Exception as e:
+            app.logger.error(f"Error creating reservation: {e}")
+            flash(f'Błąd podczas tworzenia rezerwacji: {str(e)}', 'danger')
+            return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
+    
+    return render_template('make_reservation.html', room=room)
+
+
+@app.route('/cancel_reservation/<int:reservation_id>', methods=['POST'])
+def cancel_reservation(reservation_id):
+    """Cancel a reservation"""
+    
+    user_id = session.get('user_id')
+    if not user_id:
+        flash('Please login', 'warning')
+        return redirect(url_for('login'))
+    
+    reservation = Reservation.query.get_or_404(reservation_id)
+    
+    # Check if user owns this reservation
+    if reservation.user_id != user_id:
+        flash('You can only cancel your own reservations', 'danger')
+        return redirect(url_for('reservations'))
+    
+    reservation.status = 'cancelled'
+    db.session.commit()
+    
+    flash('Reservation cancelled', 'info')
+    return redirect(url_for('reservations'))
+
+
+@app.route('/room_reservations/<int:room_id>')
+def room_reservations(room_id):
+    """View all reservations for a specific room"""
+    room = Room.query.get_or_404(room_id)
+    
+    # Get active reservations for this room
+    reservations_list = Reservation.query.filter_by(
+        room_id=room_id,
+        status='active'
+    ).order_by(Reservation.start_time).all()
+    
+    return render_template('room_reservations.html',
+                           room=room,
+                           reservations=reservations_list)
+
+
+# Error handlers
+@app.errorhandler(404)
+def not_found_error(error):
+    """Handle 404 errors"""
+    return render_template('404.html'), 404
+
+
+@app.errorhandler(500)
+def internal_error(error):
+    """Handle 500 errors"""
+    db.session.rollback()
+    return render_template('500.html'), 500

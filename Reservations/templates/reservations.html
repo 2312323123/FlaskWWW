@@ -1,117 +1,87 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>twoje rezerwacje:</h2>
-<div class ="container">  
-  <div class="row">
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/8.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">John Doe</p>
-                <p class="text-muted mb-0">john.doe@gmail.com</p>
-              </div>
-            </div>
-          </div>
+<div class="fade-in">
+    <h1 class="section-title">
+        <i class="bi bi-calendar-check"></i> My Reservations
+    </h1>
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    
+    {% if reservations %}
+        <div class="row">
+            {% for reservation in reservations %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card {% if reservation.status == 'cancelled' %}opacity-50{% endif %}">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong>{{ reservation.room.name }}</strong>
+                            {% if reservation.status == 'active' %}
+                                <span class="badge bg-success">Active</span>
+                            {% elif reservation.status == 'cancelled' %}
+                                <span class="badge bg-secondary">Cancelled</span>
+                            {% else %}
+                                <span class="badge bg-info">{{ reservation.status|title }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-2">
+                                <i class="bi bi-building"></i> 
+                                <strong>Building:</strong> {{ reservation.room.building.name }}
+                            </p>
+                            <p class="mb-2">
+                                <i class="bi bi-layers"></i> 
+                                <strong>Floor:</strong> {{ reservation.room.floor_number }}
+                            </p>
+                            <p class="mb-2">
+                                <i class="bi bi-calendar-event"></i> 
+                                <strong>Start:</strong> {{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}
+                            </p>
+                            <p class="mb-2">
+                                <i class="bi bi-calendar-x"></i> 
+                                <strong>End:</strong> {{ reservation.end_time.strftime('%Y-%m-%d %H:%M') }}
+                            </p>
+                            {% if reservation.purpose %}
+                                <p class="mb-2">
+                                    <i class="bi bi-chat-left-text"></i> 
+                                    <strong>Purpose:</strong> {{ reservation.purpose }}
+                                </p>
+                            {% endif %}
+                            <p class="mb-0 text-muted small">
+                                <i class="bi bi-clock"></i> 
+                                Booked: {{ reservation.created_at.strftime('%Y-%m-%d %H:%M') }}
+                            </p>
+                        </div>
+                        {% if reservation.status == 'active' %}
+                            <div class="card-footer">
+                                <form method="POST" action="{{ url_for('cancel_reservation', reservation_id=reservation.id) }}" 
+                                      onsubmit="return confirm('Are you sure you want to cancel this reservation?');">
+                                    <button type="submit" class="btn btn-danger btn-sm w-100">
+                                        <i class="bi bi-x-circle"></i> Cancel Reservation
+                                    </button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
         </div>
-      </div>
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/6.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">Alex Ray</p>
-                <p class="text-muted mb-0">alex.ray@gmail.com</p>
-              </div>
-            </div>
-          </div>
+    {% else %}
+        <div class="alert alert-info text-center">
+            <h4><i class="bi bi-info-circle"></i> No Reservations Yet</h4>
+            <p class="mb-3">You haven't made any reservations yet.</p>
+            <a href="{{ url_for('mapa') }}" class="btn btn-primary">
+                <i class="bi bi-map"></i> Browse Available Rooms
+            </a>
         </div>
-      </div>
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/7.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">Kate Hunington</p>
-                <p class="text-muted mb-0">kate.hunington@gmail.com</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/9.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">Soraya Letto</p>
-                <p class="text-muted mb-0">soraya.letto@gmail.com</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/11.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">Zeynep Dudley</p>
-                <p class="text-muted mb-0">zeynep.dudley@gmail.com</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-xl-4 col-lg-6 mb-4">
-        <div class="card">
-          <div class="card-body">
-            <div class="d-flex align-items-center">
-              <img
-                src="https://mdbootstrap.com/img/new/avatars/15.jpg"
-                alt=""
-                style="width: 45px; height: 45px"
-                class="rounded-circle"
-              />
-              <div class="ms-3">
-                <p class="fw-bold mb-1">Ayat Black</p>
-                <p class="text-muted mb-0">ayat.black@gmail.com</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-  </div>
+    {% endif %}
 </div>
 {% endblock %}
