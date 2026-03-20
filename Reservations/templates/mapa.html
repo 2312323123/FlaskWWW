@@ -9,19 +9,75 @@
 {% endblock %}
 
 {% block content %}
-<div>
-  {% include 'choosing_date.html' %}
+<div class="row">
+  <div class="col-lg-4 mb-3">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="mb-0">📅 Select Date & Time</h3>
+      </div>
+      <div class="card-body">
+        <form id="time_form" action="{{ url_for('mapa') }}" method="post">
+          <div class="form-group mb-3">
+            <label for="date_input" class="form-label">Date</label>
+            <input type="date" id="date_input" name="date"
+               value="{{ selected_date if selected_date else date }}"
+               min="{{ date }}" max="{{ date_after_month }}"
+               class="form-control"
+               required>
+          </div>
+          
+          <div class="form-group mb-3">
+            <label for="hour_start_input" class="form-label">Start Time</label>
+            <input type="time" id="hour_start_input" name="hour_start"
+                   class="form-control"
+                   value="{{ selected_start_time_24h if selected_start_time_24h else '09:00' }}"
+                   required>
+          </div>
+          
+          <div class="form-group mb-3">
+            <label for="hour_end_input" class="form-label">End Time</label>
+            <input type="time" id="hour_end_input" name="hour_end"
+                   class="form-control"
+                   value="{{ selected_end_time_24h if selected_end_time_24h else '17:00' }}"
+                   required>
+          </div>
+          
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-search"></i> Find Available Rooms
+          </button>
+        </form>
+        
+        {% if isTimeSet %}
+          <div class="alert alert-success mt-3 mb-0">
+            <strong>✓ Time Selected</strong><br>
+            <small>{{ selected_date }}<br>{{ selected_start_time }} - {{ selected_end_time }}</small>
+            <p class="mb-0 mt-2"><small>Click a building pin to view available rooms</small></p>
+          </div>
+        {% else %}
+          <div class="alert alert-info mt-3 mb-0">
+            <small>Select date and time to see buildings with available rooms</small>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
   
-  {#% if request.method == "POST" %#}
-  <!-- <div>[{{lat}}, {{lon}}]</div> -->
-  <div id="map" style="height: 80vh;"></div>
-
-  <script>
-      var map = L.map('map').setView([50.054161097435944, 19.935435577161144], 17);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors'}).addTo(map);
-
-      {{markers|safe}}
-  </script>
-  {#% endif %#}
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="mb-0">🗺️ Building Locations</h3>
+      </div>
+      <div class="card-body p-0">
+        <div id="map" style="height: 70vh; min-height: 500px;"></div>
+      </div>
+    </div>
+  </div>
 </div>
+
+<script>
+    var map = L.map('map').setView([50.054161097435944, 19.935435577161144], 17);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors'}).addTo(map);
+
+    {{markers|safe}}
+</script>
 {% endblock %}

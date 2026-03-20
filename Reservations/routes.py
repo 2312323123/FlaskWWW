@@ -125,6 +125,16 @@ def rooms(building_id, floor_number):
     selected_end_time = None
     isTimeSet = False
     
+    # Check session for previously selected time
+    if 'selected_date' in session and 'selected_start_time' in session and 'selected_end_time' in session:
+        try:
+            selected_date = datetime.strptime(session['selected_date'], '%Y-%m-%d').date()
+            selected_start_time = datetime.strptime(session['selected_start_time'], '%H:%M').time()
+            selected_end_time = datetime.strptime(session['selected_end_time'], '%H:%M').time()
+            isTimeSet = True
+        except:
+            pass
+    
     if request.method == 'POST':
         # Check if it's a date/time selection
         date_str = request.form.get('date')
@@ -134,22 +144,25 @@ def rooms(building_id, floor_number):
         if date_str and hour_start and hour_end:
             try:
                 selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
-                # Parse time in 24-hour format like "14:30"
                 selected_start_time = datetime.strptime(hour_start, '%H:%M').time()
                 selected_end_time = datetime.strptime(hour_end, '%H:%M').time()
                 
                 # Validate that end time is after start time
                 if selected_end_time <= selected_start_time:
-                    flash('Godzina końcowa musi być późniejsza niż godzina początkowa', 'danger')
+                    flash('End time must be after start time', 'danger')
                 else:
                     isTimeSet = True
-                    flash('Data i godzina zostały ustawione pomyślnie', 'success')
+                    # Store in session
+                    session['selected_date'] = date_str
+                    session['selected_start_time'] = hour_start
+                    session['selected_end_time'] = hour_end
+                    flash('Time slot selected successfully', 'success')
             except ValueError as e:
                 app.logger.error(f"Error parsing date/time: {e}")
-                flash('Nieprawidłowy format daty lub godziny. Użyj formatu 24-godzinnego (np. 09:00, 14:30)', 'danger')
+                flash('Invalid date or time format', 'danger')
             except Exception as e:
                 app.logger.error(f"Unexpected error parsing date/time: {e}")
-                flash('Wystąpił błąd podczas przetwarzania daty i godziny', 'danger')
+                flash('Error processing date and time', 'danger')
         
         # Check if it's a room selection
         try:
@@ -165,7 +178,8 @@ def rooms(building_id, floor_number):
                     conflicts = Reservation.query.filter(
                         Reservation.room_id == chosen_room.id,
                         Reservation.start_time < end_datetime,
-                        Reservation.end_time > start_datetime
+                        Reservation.end_time > start_datetime,
+                        Reservation.status == 'active'
                     ).first()
                     
                     chosen_room.isFree = conflicts is None
@@ -296,19 +310,75 @@ def rooms(building_id, floor_number):
 def mapa():
     """Display map with building locations"""
     
+    # Handle date/time selection
+    selected_date = None
+    selected_start_time = None
+    selected_end_time = None
+    isTimeSet = False
+    
+    if request.method == 'POST':
+        date_str = request.form.get('date')
+        hour_start = request.form.get('hour_start')
+        hour_end = request.form.get('hour_end')
+        
+        if date_str and hour_start and hour_end:
+            try:
+                selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+                selected_start_time = datetime.strptime(hour_start, '%H:%M').time()
+                selected_end_time = datetime.strptime(hour_end, '%H:%M').time()
+                
+                if selected_end_time <= selected_start_time:
+                    flash('End time must be after start time', 'danger')
+                else:
+                    isTimeSet = True
+                    # Store in session for persistence across navigation
+                    session['selected_date'] = date_str
+                    session['selected_start_time'] = hour_start
+                    session['selected_end_time'] = hour_end
+            except ValueError as e:
+                app.logger.error(f"Error parsing date/time: {e}")
+                flash('Invalid date or time format', 'danger')
+    
     # Get all buildings from database
     buildings = Building.query.all()
     
+    # Filter buildings by availability if time is set
+    buildings_with_availability = []
+    if isTimeSet and selected_date and selected_start_time and selected_end_time:
+        start_datetime = datetime.combine(selected_date, selected_start_time)
+        end_datetime = datetime.combine(selected_date, selected_end_time)
+        
+        for building in buildings:
+            # Check if building has any available rooms for the selected time
+            available_rooms = db.session.query(Room).filter(
+                Room.building_id == building.id,
+                ~Room.id.in_(
+                    db.session.query(Reservation.room_id).filter(
+                        Reservation.start_time < end_datetime,
+                        Reservation.end_time > start_datetime,
+                        Reservation.status == 'active'
+                    )
+                )
+            ).count()
+            
+            if available_rooms > 0:
+                buildings_with_availability.append(building)
+    else:
+        buildings_with_availability = buildings
+    
     # Generate markers for Leaflet map
     markers = ''
-    for idx, building in enumerate(buildings):
+    for idx, building in enumerate(buildings_with_availability):
         if building.latitude and building.longitude:
             marker_id = f'building{idx}'
+            
+            # Build URL with time parameters if set
+            room_url = url_for('rooms', building_id=building.id, floor_number=1)
             
             # Create marker with popup
             markers += f"""
                 var {marker_id} = L.marker([{building.latitude}, {building.longitude}]);
-                {marker_id}.addTo(map).bindPopup('{building.name}<br><a href="{url_for("rooms", building_id=building.id, floor_number=1)}">View Rooms</a>');
+                {marker_id}.addTo(map).bindPopup('{building.name}<br><a href="{room_url}">View Rooms</a>');
             """
     
     # Date range for booking
@@ -317,11 +387,17 @@ def mapa():
     
     return render_template('mapa.html',
                            markers=markers,
-                           buildings=buildings,
+                           buildings=buildings_with_availability,
                            lat=request.form.get('lat'),
                            lon=request.form.get('lon'),
                            date=date.strftime("%Y-%m-%d"),
-                           date_after_month=date_after_month.strftime("%Y-%m-%d"))
+                           date_after_month=date_after_month.strftime("%Y-%m-%d"),
+                           isTimeSet=isTimeSet,
+                           selected_date=selected_date.strftime("%Y-%m-%d") if selected_date else None,
+                           selected_start_time=selected_start_time.strftime("%I:%M %p") if selected_start_time else None,
+                           selected_end_time=selected_end_time.strftime("%I:%M %p") if selected_end_time else None,
+                           selected_start_time_24h=selected_start_time.strftime("%H:%M") if selected_start_time else None,
+                           selected_end_time_24h=selected_end_time.strftime("%H:%M") if selected_end_time else None)
 
 
 @app.route('/make_reservation/<int:room_id>', methods=['GET', 'POST'])
@@ -403,8 +479,22 @@ def make_reservation(room_id):
             db.session.add(reservation)
             db.session.commit()
             
-            flash('Rezerwacja została utworzona pomyślnie!', 'success')
-            return redirect(url_for('reservations'))
+            # Clear session time data after successful reservation
+            session.pop('selected_date', None)
+            session.pop('selected_start_time', None)
+            session.pop('selected_end_time', None)
+            
+            # Store reservation details in session for success page
+            session['last_reservation'] = {
+                'room_name': room.name,
+                'building_name': room.building.name,
+                'start_time': start_time.strftime('%Y-%m-%d %I:%M %p'),
+                'end_time': end_time.strftime('%I:%M %p'),
+                'purpose': purpose
+            }
+            
+            flash('Reservation created successfully!', 'success')
+            return redirect(url_for('reservation_success'))
             
         except Exception as e:
             app.logger.error(f"Error creating reservation: {e}")
@@ -412,6 +502,26 @@ def make_reservation(room_id):
             return redirect(url_for('rooms', building_id=room.building_id, floor_number=room.floor_number))
     
     return render_template('make_reservation.html', room=room)
+
+
+@app.route('/reservation_success')
+def reservation_success():
+    """Display reservation success page"""
+    
+    # Check if user is logged in
+    user_id = session.get('user_id')
+    if not user_id:
+        flash('Please login', 'warning')
+        return redirect(url_for('login'))
+    
+    # Get reservation details from session
+    reservation_details = session.pop('last_reservation', None)
+    
+    if not reservation_details:
+        flash('No reservation details found', 'warning')
+        return redirect(url_for('mapa'))
+    
+    return render_template('reservation_success.html', reservation=reservation_details)
 
 
 @app.route('/cancel_reservation/<int:reservation_id>', methods=['POST'])

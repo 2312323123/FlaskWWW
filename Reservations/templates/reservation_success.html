@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="text-center py-5">
+    <div class="mb-4">
+        <div style="font-size: 5rem; color: var(--success-color);">✓</div>
+    </div>
+    
+    <h1 class="mb-3">Reservation Confirmed!</h1>
+    <p class="lead text-muted mb-4">Your room has been successfully reserved</p>
+    
+    <div class="card mx-auto" style="max-width: 600px;">
+        <div class="card-header bg-success text-white">
+            <h4 class="mb-0">Booking Details</h4>
+        </div>
+        <div class="card-body text-start">
+            <div class="row mb-3">
+                <div class="col-4 fw-bold">Room:</div>
+                <div class="col-8">{{ reservation.room_name }}</div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-4 fw-bold">Building:</div>
+                <div class="col-8">{{ reservation.building_name }}</div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-4 fw-bold">Date & Time:</div>
+                <div class="col-8">
+                    {{ reservation.start_time }}<br>
+                    to {{ reservation.end_time }}
+                </div>
+            </div>
+            {% if reservation.purpose %}
+            <div class="row mb-3">
+                <div class="col-4 fw-bold">Purpose:</div>
+                <div class="col-8">{{ reservation.purpose }}</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="mt-4">
+        <a href="{{ url_for('reservations') }}" class="btn btn-primary btn-lg me-2">
+            <i class="bi bi-calendar-check"></i> View My Reservations
+        </a>
+        <a href="{{ url_for('mapa') }}" class="btn btn-outline-primary btn-lg">
+            <i class="bi bi-plus-circle"></i> Book Another Room
+        </a>
+    </div>
+    
+    <div class="alert alert-info mt-4 mx-auto" style="max-width: 600px;">
+        <small><strong>💡 Tip:</strong> You can manage your reservations from the "My Reservations" page</small>
+    </div>
+</div>
+{% endblock %}

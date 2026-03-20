@@ -1,28 +1,45 @@
+/* Unavailable rooms - muted red */
 .known-reserved {
-  fill: #c1272d88;
+  fill: #ef444488;
+  stroke: #dc2626;
+  stroke-width: 2;
+  opacity: 0.5;
 }
 #target g.tooltip-container:hover .known-reserved,
 #target g.tooltip-container:active .known-reserved {
-  fill: #81070d88;
-  cursor: pointer;
+  fill: #dc262688;
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
+/* Available rooms - vibrant green */
 .known-free {
-  fill: #00800088;
+  fill: #10b98188;
+  stroke: #059669;
+  stroke-width: 2;
+  opacity: 0.8;
+  transition: all 0.2s ease;
 }
 #target g.tooltip-container:hover .known-free,
 #target g.tooltip-container:active .known-free {
-  fill: #00500088;
+  fill: #059669aa;
+  opacity: 1;
   cursor: pointer;
+  transform: scale(1.02);
 }
 
+/* Unknown availability - subtle gray */
 .unknown {
-  fill: #8808;
+  fill: #94a3b888;
+  stroke: #64748b;
+  stroke-width: 1;
+  opacity: 0.4;
 }
 #target g.tooltip-container:hover .unknown,
 #target g.tooltip-container:active .unknown {
-  fill: #00f8;
-  cursor: pointer;
+  fill: #64748b88;
+  opacity: 0.6;
+  cursor: help;
 }
 
 /** tooltip */

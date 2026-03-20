@@ -5,55 +5,30 @@
 {% endblock %} 
 
 {% block content %}
-    <h1>Budynek {{ building.name }} - Piętro {{ selected_floor_number }}</h1>
+    <div class="mb-3">
+      <h1 class="mb-2">{{ building.name }}</h1>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="{{ url_for('mapa') }}">Map</a></li>
+          <li class="breadcrumb-item active">{{ building.name }} - Floor {{ selected_floor_number }}</li>
+        </ol>
+      </nav>
+    </div>
     
     <div class="row">
-      <!-- Left Column: Reservation Controls -->
-      <div class="col-md-6">
-        <div class="card mb-3">
-          <div class="card-header">
-            <h3>Wybór piętra</h3>
-          </div>
-          <div class="card-body">
-            <form id="floor_form" action="{{ url_for('rooms_empty') }}" method="get">
-              <select onchange="changeAction(this.value)" class="form-select" style="font-size: 1.5rem;" aria-label="Wybierz piętro">
-                {% for floor in mock_building.floors %}
-                <option
-                  {% if floor.number|string() == selected_floor_number|string() %}
-                    selected
-                  {% endif %}
-                  value="{{ floor.number }}">Piętro {{ floor.number }}</option>
-                {% endfor %}
-              </select>
-            </form>
-            <script defer>
-              const starting_action = document.getElementById('floor_form').action
-              const building_id = {{ id }}
-              const floor_form = document.getElementById('floor_form')
-              function changeAction(floor) {
-                floor_form.action = `${starting_action}/${building_id}/${floor}`
-                floor_form.submit()
-              }
-            </script>
-          </div>
-        </div>
-        
-        {% include 'choosing_date.html' %}
-        
-        {% if chosen_room_id %}
-          <h4 class="mt-3">Wybrany pokój: {{ chosen_room.name }}</h4>
-        {% endif %}
-        
-        {% include 'make_reservation.html' %}
-        
-        {% include 'room_reservations.html' %}
-      </div>
-      
-      <!-- Right Column: Floor Map -->
-      <div class="col-md-6">
+      <!-- Left Column: Floor Map -->
+      <div class="col-lg-8 mb-3">
         <div class="card">
-          <div class="card-header">
-            <h3>Mapa piętra</h3>
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="mb-0">🗺️ Floor {{ selected_floor_number }}</h3>
+            <div class="btn-group" role="group">
+              {% for floor in mock_building.floors %}
+              <a href="{{ url_for('rooms', building_id=id, floor_number=floor.number) }}"
+                 class="btn btn-sm {% if floor.number|string() == selected_floor_number|string() %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                Floor {{ floor.number }}
+              </a>
+              {% endfor %}
+            </div>
           </div>
           <div class="card-body p-0">
             <div style="position: relative; overflow-x: auto;">
@@ -172,10 +147,145 @@
     </script>
     
             </div>
+            
+            {% if not isTimeSet %}
+            <div class="alert alert-info m-3 mb-0">
+              <strong>💡 Tip:</strong> Select a date and time to see room availability
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      
+      <!-- Right Column: Controls and Details -->
+      <div class="col-lg-4">
+        <!-- Time Selection Card -->
+        <div class="card mb-3">
+          <div class="card-header">
+            <h5 class="mb-0">📅 Time Slot</h5>
+          </div>
+          <div class="card-body">
+            <form id="time_form" action="{{ request.path }}" method="post">
+              <div class="form-group mb-2">
+                <label for="date_input" class="form-label small">Date</label>
+                <input type="date" id="date_input" name="date"
+                   value="{{ selected_date if selected_date else date }}"
+                   min="{{ date }}" max="{{ date_after_month }}"
+                   class="form-control form-control-sm"
+                   required>
+              </div>
+              
+              <div class="row">
+                <div class="col-6">
+                  <div class="form-group mb-2">
+                    <label for="hour_start_input" class="form-label small">Start</label>
+                    <input type="time" id="hour_start_input" name="hour_start"
+                           class="form-control form-control-sm"
+                           value="{{ selected_start_time_24h if selected_start_time_24h else '09:00' }}"
+                           required>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="form-group mb-2">
+                    <label for="hour_end_input" class="form-label small">End</label>
+                    <input type="time" id="hour_end_input" name="hour_end"
+                           class="form-control form-control-sm"
+                           value="{{ selected_end_time_24h if selected_end_time_24h else '17:00' }}"
+                           required>
+                  </div>
+                </div>
+              </div>
+              
+              <button type="submit" class="btn btn-primary btn-sm w-100 mt-2">
+                <i class="bi bi-check-circle"></i> Update Time
+              </button>
+            </form>
+            
+            {% if isTimeSet %}
+              <div class="alert alert-success mt-2 mb-0 py-2 px-2">
+                <small><strong>✓ Active:</strong> {{ selected_date }}<br>{{ selected_start_time }} - {{ selected_end_time }}</small>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+        
+        <!-- Room Detail Panel -->
+        {% if chosen_room_id %}
+        <div class="card mb-3">
+          <div class="card-header py-2">
+            <h5 class="mb-0">{{ chosen_room.name }}</h5>
+          </div>
+          <div class="card-body p-3">
+            {% if isTimeSet %}
+              {% if chosen_room.isFree %}
+                <div class="alert alert-success py-2 mb-2">
+                  <strong>✓ Available</strong>
+                </div>
+                <p class="mb-1 small"><strong>Capacity:</strong> {{ chosen_room.capacity }} people</p>
+                {% if chosen_room.description %}
+                  <p class="mb-2 small"><strong>Description:</strong> {{ chosen_room.description }}</p>
+                {% endif %}
+                <hr class="my-2">
+                <p class="mb-1 small"><strong>Date:</strong> {{ selected_date }}</p>
+                <p class="mb-2 small"><strong>Time:</strong> {{ selected_start_time }} - {{ selected_end_time }}</p>
+                
+                <form action="{{ url_for('make_reservation', room_id=chosen_room_id) }}" method="post">
+                  <input type="hidden" name="start_time" value="{{ selected_date }}T{{ selected_start_time }}">
+                  <input type="hidden" name="end_time" value="{{ selected_date }}T{{ selected_end_time }}">
+                  <div class="form-group mb-2">
+                    <label for="purpose" class="form-label small">Purpose (optional):</label>
+                    <input type="text" class="form-control form-control-sm" id="purpose" name="purpose" placeholder="e.g., Team meeting">
+                  </div>
+                  <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-calendar-check"></i> Reserve Room
+                  </button>
+                </form>
+              {% else %}
+                <div class="alert alert-danger py-2 mb-2">
+                  <strong>✗ Unavailable</strong>
+                </div>
+                <p class="mb-0 small">This room is booked for the selected time. Please choose another room or time.</p>
+              {% endif %}
+            {% else %}
+              <div class="alert alert-info py-2 mb-0">
+                <small>Select a time slot to check availability</small>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+        {% else %}
+          {% if isTimeSet %}
+          <div class="card mb-3">
+            <div class="card-body p-3">
+              <div class="alert alert-info py-2 mb-0">
+                <small><strong>👆 Click a room</strong> on the map to see details and reserve</small>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        {% endif %}
+        
+        <!-- Legend -->
+        <div class="card">
+          <div class="card-header py-2">
+            <h6 class="mb-0">Legend</h6>
+          </div>
+          <div class="card-body p-2">
+            <div class="d-flex align-items-center mb-1">
+              <div style="width: 20px; height: 20px; background: #00800088; border-radius: 3px; margin-right: 8px;"></div>
+              <small>Available</small>
+            </div>
+            <div class="d-flex align-items-center mb-1">
+              <div style="width: 20px; height: 20px; background: #c1272d88; border-radius: 3px; margin-right: 8px;"></div>
+              <small>Unavailable</small>
+            </div>
+            <div class="d-flex align-items-center">
+              <div style="width: 20px; height: 20px; background: #8808; border-radius: 3px; margin-right: 8px;"></div>
+              <small>Unknown (select time)</small>
+            </div>
           </div>
         </div>
       </div>
     </div>
-    
 
 {% endblock %}
