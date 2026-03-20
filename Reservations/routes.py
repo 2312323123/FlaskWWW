@@ -156,6 +156,21 @@ def rooms(building_id, floor_number):
             chosen_room_id = request.form.get('room_id')
             if chosen_room_id:
                 chosen_room = Room.query.get(int(chosen_room_id))
+                
+                # Check if room is free for the selected time
+                if chosen_room and selected_date and selected_start_time and selected_end_time:
+                    start_datetime = datetime.combine(selected_date, selected_start_time)
+                    end_datetime = datetime.combine(selected_date, selected_end_time)
+                    
+                    conflicts = Reservation.query.filter(
+                        Reservation.room_id == chosen_room.id,
+                        Reservation.start_time < end_datetime,
+                        Reservation.end_time > start_datetime
+                    ).first()
+                    
+                    chosen_room.isFree = conflicts is None
+                else:
+                    chosen_room.isFree = None  # Unknown availability
         except Exception as e:
             app.logger.error(f"Error selecting room: {e}")
             chosen_room_id = None
