@@ -1,7 +1,19 @@
 import mysql.connector
+from config import config
+import os
 
-connection = mysql.connector.connect(user='root', password='Mocne_haslo123', host='127.0.0.1',
-                                     database='for_project', auth_plugin='mysql_native_password')
+# Get configuration based on environment
+env = os.environ.get('FLASK_ENV', 'development')
+app_config = config.get(env, config['default'])
+
+connection = mysql.connector.connect(
+    user=app_config.DB_USER,
+    password=app_config.DB_PASSWORD,
+    host=app_config.DB_HOST,
+    database=app_config.DB_NAME,
+    auth_plugin='mysql_native_password'
+)
+
 query = 'SELECT * FROM users'
 
 cursor = connection.cursor()
