@@ -1,40 +1,40 @@
 
   {% if chosen_room_id and isTimeSet %}
-    <div class="card mt-4">
-      <div class="card-header">
-        <h3>Rezerwacja pokoju: {{ chosen_room.name }}</h3>
+    <div class="card mt-2">
+      <div class="card-header py-2">
+        <h5 class="mb-0">Rezerwacja: {{ chosen_room.name }}</h5>
       </div>
-      <div class="card-body">
+      <div class="card-body p-3">
         {% if chosen_room.isFree %}
-          <div class="alert alert-success">
-            <strong>Pokój dostępny!</strong> Ten pokój jest wolny w wybranym czasie.
+          <div class="alert alert-success py-2 mb-2">
+            <strong>Pokój dostępny!</strong> Wolny w wybranym czasie.
           </div>
-          <p><strong>Data:</strong> {{ selected_date }}</p>
-          <p><strong>Godzina:</strong> {{ selected_start_time }} - {{ selected_end_time }}</p>
-          <p><strong>Pojemność:</strong> {{ chosen_room.capacity }} osób</p>
+          <p class="mb-1"><strong>Data:</strong> {{ selected_date }}</p>
+          <p class="mb-1"><strong>Godzina:</strong> {{ selected_start_time }} - {{ selected_end_time }}</p>
+          <p class="mb-2"><strong>Pojemność:</strong> {{ chosen_room.capacity }} osób</p>
           {% if chosen_room.description %}
-            <p><strong>Opis:</strong> {{ chosen_room.description }}</p>
+            <p class="mb-2"><strong>Opis:</strong> {{ chosen_room.description }}</p>
           {% endif %}
           
           <form action="{{ url_for('make_reservation', room_id=chosen_room_id) }}" method="post">
             <input type="hidden" name="start_time" value="{{ selected_date }}T{{ selected_start_time }}">
             <input type="hidden" name="end_time" value="{{ selected_date }}T{{ selected_end_time }}">
-            <div class="form-group mb-3">
-              <label for="purpose">Cel rezerwacji (opcjonalnie):</label>
-              <textarea class="form-control" id="purpose" name="purpose" rows="3" placeholder="Np. spotkanie zespołu, prezentacja..."></textarea>
+            <div class="form-group mb-2">
+              <label for="purpose" class="form-label">Cel rezerwacji (opcjonalnie):</label>
+              <textarea class="form-control" id="purpose" name="purpose" rows="2" placeholder="Np. spotkanie zespołu, prezentacja..."></textarea>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg">Zarezerwuj pokój</button>
+            <button type="submit" class="btn btn-primary w-100">Zarezerwuj pokój</button>
           </form>
         {% else %}
-          <div class="alert alert-danger">
-            <strong>Pokój zajęty!</strong> Ten pokój jest już zarezerwowany w wybranym czasie.
+          <div class="alert alert-danger py-2 mb-2">
+            <strong>Pokój zajęty!</strong> Zarezerwowany w tym czasie.
           </div>
-          <p>Proszę wybrać inny czas lub inny pokój.</p>
+          <p class="mb-0">Proszę wybrać inny czas lub pokój.</p>
         {% endif %}
       </div>
     </div>
   {% elif chosen_room_id %}
-    <div class="alert alert-info mt-4">
-      <strong>Wybierz datę i godzinę</strong> aby sprawdzić dostępność pokoju i dokonać rezerwacji.
+    <div class="alert alert-info mt-2 py-2">
+      <strong>Wybierz datę i godzinę</strong> aby sprawdzić dostępność.
     </div>
   {% endif %}

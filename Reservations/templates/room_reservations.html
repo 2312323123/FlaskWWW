@@ -1,11 +1,13 @@
 
   {% if chosen_room_id is not none %}
-    <div class="mt-4">
-      <h3>Istniejące rezerwacje dla tego pokoju</h3>
-      
-      {% if room_reservations %}
-        <div class="table-responsive">
-          <table class="table table-striped">
+    <div class="card mt-2">
+      <div class="card-header py-2">
+        <h5 class="mb-0">Istniejące rezerwacje</h5>
+      </div>
+      <div class="card-body p-2">
+        {% if room_reservations %}
+          <div class="table-responsive">
+            <table class="table table-striped table-sm mb-0">
             <thead>
               <tr>
                 <th>Data</th>
@@ -27,11 +29,12 @@
               {% endfor %}
             </tbody>
           </table>
-        </div>
-      {% else %}
-        <div class="alert alert-info">
-          Brak rezerwacji dla tego pokoju.
-        </div>
-      {% endif %}
+          </div>
+        {% else %}
+          <div class="alert alert-info py-2 mb-0">
+            Brak rezerwacji dla tego pokoju.
+          </div>
+        {% endif %}
+      </div>
     </div>
   {% endif %}
