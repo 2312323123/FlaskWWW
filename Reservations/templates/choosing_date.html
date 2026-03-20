@@ -6,50 +6,31 @@
   <div class="card-body">
     <form id="time_form" action="{{ request.path }}" method="post">
       <div class="form-group mb-3">
-        <label>Data</label>
-        <input type="date" id="start" name="date"
-           value="{{ date }}"
+        <label for="date_input">Data</label>
+        <input type="date" id="date_input" name="date"
+           value="{{ selected_date if selected_date else date }}"
            min="{{ date }}" max="{{ date_after_month }}"
-           class="form-control" >
+           class="form-control"
+           required>
       </div>
       
       <div class="form-group mb-3">
-        <label>Godzina początkowa</label>
-        <div class='input-group date' id='timepicker2'>
-          <input name="hour_start" type='text' class="form-control" placeholder="np. 9:00 AM" />
-          <span class="input-group-addon">
-            <span class="glyphicon glyphicon-time"></span>
-          </span>
-        </div>
+        <label for="hour_start_input">Godzina początkowa</label>
+        <input type="time" id="hour_start_input" name="hour_start"
+               class="form-control"
+               value="{{ selected_start_time_24h if selected_start_time_24h else '09:00' }}"
+               required>
+        <small class="form-text text-muted">Format 24-godzinny (np. 09:00, 14:30)</small>
       </div>
       
       <div class="form-group mb-3">
-        <label>Godzina końcowa</label>
-        <div class='input-group date' id='timepicker'>
-          <input name="hour_end" type='text' class="form-control" placeholder="np. 5:00 PM" />
-          <span class="input-group-addon">
-            <span class="glyphicon glyphicon-time"></span>
-          </span>
-        </div>
+        <label for="hour_end_input">Godzina końcowa</label>
+        <input type="time" id="hour_end_input" name="hour_end"
+               class="form-control"
+               value="{{ selected_end_time_24h if selected_end_time_24h else '17:00' }}"
+               required>
+        <small class="form-text text-muted">Format 24-godzinny (np. 09:00, 14:30)</small>
       </div>
-       
-        <script src = "https://cdnjs.cloudflare.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>  
-        <script src = "https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.15.1/moment.min.js"></script>  
-        <script src = "https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.3.7/js/bootstrap.min.js"></script>  
-        <script src = "https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datetimepicker/4.7.14/js/bootstrap-datetimepicker.min.js"></script>
-
-        <script type = "text/javascript">  
-            $(function () {  
-                $('#timepicker').datetimepicker({  
-                    format: 'LT'  
-                });  
-            });   
-            $(function () {  
-                $('#timepicker2').datetimepicker({  
-                    format: 'LT'  
-                });  
-            });  
-      </script>
       
       <button type="submit" class="btn btn-primary w-100 mt-3">Zatwierdź wybór czasu</button>
     </form>

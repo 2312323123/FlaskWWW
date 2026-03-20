@@ -134,13 +134,22 @@ def rooms(building_id, floor_number):
         if date_str and hour_start and hour_end:
             try:
                 selected_date = datetime.strptime(date_str, '%Y-%m-%d').date()
-                # Parse time in format like "2:30 PM"
-                selected_start_time = datetime.strptime(hour_start, '%I:%M %p').time()
-                selected_end_time = datetime.strptime(hour_end, '%I:%M %p').time()
-                isTimeSet = True
-            except Exception as e:
+                # Parse time in 24-hour format like "14:30"
+                selected_start_time = datetime.strptime(hour_start, '%H:%M').time()
+                selected_end_time = datetime.strptime(hour_end, '%H:%M').time()
+                
+                # Validate that end time is after start time
+                if selected_end_time <= selected_start_time:
+                    flash('Godzina końcowa musi być późniejsza niż godzina początkowa', 'danger')
+                else:
+                    isTimeSet = True
+                    flash('Data i godzina zostały ustawione pomyślnie', 'success')
+            except ValueError as e:
                 app.logger.error(f"Error parsing date/time: {e}")
-                flash('Invalid date or time format', 'danger')
+                flash('Nieprawidłowy format daty lub godziny. Użyj formatu 24-godzinnego (np. 09:00, 14:30)', 'danger')
+            except Exception as e:
+                app.logger.error(f"Unexpected error parsing date/time: {e}")
+                flash('Wystąpił błąd podczas przetwarzania daty i godziny', 'danger')
         
         # Check if it's a room selection
         try:
@@ -263,6 +272,8 @@ def rooms(building_id, floor_number):
                            selected_date=selected_date.strftime("%Y-%m-%d") if selected_date else None,
                            selected_start_time=selected_start_time.strftime("%I:%M %p") if selected_start_time else None,
                            selected_end_time=selected_end_time.strftime("%I:%M %p") if selected_end_time else None,
+                           selected_start_time_24h=selected_start_time.strftime("%H:%M") if selected_start_time else None,
+                           selected_end_time_24h=selected_end_time.strftime("%H:%M") if selected_end_time else None,
                            room_reservations=room_reservations)
 
 
