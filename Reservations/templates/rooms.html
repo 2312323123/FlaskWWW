@@ -154,6 +154,15 @@
     </svg>
     <form style="visibility: hidden;" id="room_id_form" action="{{ request.path }}" method="post">
       <input id="room_id" name="room_id" type="text" />
+      {% if selected_date %}
+        <input type="hidden" name="date" value="{{ selected_date }}" />
+      {% endif %}
+      {% if selected_start_time_24h %}
+        <input type="hidden" name="hour_start" value="{{ selected_start_time_24h }}" />
+      {% endif %}
+      {% if selected_end_time_24h %}
+        <input type="hidden" name="hour_end" value="{{ selected_end_time_24h }}" />
+      {% endif %}
     </form>
     <script>
       function room_submit(id) {
@@ -168,8 +177,5 @@
       </div>
     </div>
     
-    <form style="visibility: hidden;" id="room_id_form" action="{{ request.path }}" method="post">
-      <input id="room_id" name="room_id" type="text" />
-    </form>
 
 {% endblock %}
