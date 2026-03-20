@@ -1,4 +1,5 @@
 from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
 import os
 
 app = Flask(__name__)
@@ -12,4 +13,11 @@ else:
     from config import DevelopmentConfig
     app.config.from_object(DevelopmentConfig)
 
-from Reservations import routes
+# Initialize SQLAlchemy
+db = SQLAlchemy(app)
+
+from Reservations import routes, models
+
+# Create database tables
+with app.app_context():
+    db.create_all()

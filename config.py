@@ -8,11 +8,8 @@ class Config:
     """Base configuration"""
     SECRET_KEY = os.environ.get('SECRET_KEY') or '728169f6a1448fba21d5312b'
     
-    # Database configuration
-    DB_HOST = os.environ.get('DB_HOST', '127.0.0.1')
-    DB_USER = os.environ.get('DB_USER', 'root')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', '')
-    DB_NAME = os.environ.get('DB_NAME', 'for_project')
+    # SQLAlchemy configuration
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Flask configuration
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
@@ -20,6 +17,10 @@ class Config:
 class DevelopmentConfig(Config):
     """Development configuration"""
     DEBUG = True
+    # SQLite database for development
+    basedir = os.path.abspath(os.path.dirname(__file__))
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
+        'sqlite:///' + os.path.join(basedir, 'reservations.db')
 
 class ProductionConfig(Config):
     """Production configuration"""
@@ -28,6 +29,11 @@ class ProductionConfig(Config):
     SECRET_KEY = os.environ.get('SECRET_KEY')
     if not SECRET_KEY:
         raise ValueError("SECRET_KEY environment variable must be set in production")
+    
+    # SQLite database for production (on PythonAnywhere)
+    basedir = os.path.abspath(os.path.dirname(__file__))
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
+        'sqlite:///' + os.path.join(basedir, 'reservations.db')
 
 # Configuration dictionary
 config = {
