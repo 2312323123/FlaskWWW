@@ -6,6 +6,7 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 from PIL import Image
 import json
+import os
 
 
 @app.route('/')
@@ -191,13 +192,16 @@ def rooms(building_id, floor_number):
             chosen_room = None
     
     # Try to load floor plan image
+    # Use absolute path based on app root directory
+    static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+    
     try:
         filename = f"{building_id}_{floor_number}.png"
-        im = Image.open(f"Reservations/static/{filename}")
+        im = Image.open(os.path.join(static_dir, filename))
     except:
         try:
             filename = f"{building_id}_{floor_number}.jpg"
-            im = Image.open(f"Reservations/static/{filename}")
+            im = Image.open(os.path.join(static_dir, filename))
         except:
             flash(f'Floor plan image not found for building {building_id}, floor {floor_number}', 'warning')
             filename = None
